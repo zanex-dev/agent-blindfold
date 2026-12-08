@@ -18,14 +18,11 @@
 
 </div>
 
-### ✨ What's New in v1.2.0 (User-Scoped Grants & Fail-Closed Hardening)
-Workspace grants now live in the current user's private store (`~/.gemini/config/agent-blindfold-grants/`) and use the canonical workspace path as identity. Issuing, renewing, or revoking a grant never modifies project files or Git metadata—cleanly supporting regular repositories, linked worktrees, and submodules without dirtying `git status`.
+**In plain English**: `agent-blindfold` is a **local privacy & anti-ban firewall** for AI coding assistants (**Google Antigravity**, **Claude Code**, etc.) — it physically blocks AI from accidentally reading personal photos, videos, audio, or anime artwork on your computer while letting normal frontend/UI coding run smoothly.
 
-The Unix/Bash hooks require Python 3.9 or newer. They probe the active virtual environment, working executables on `PATH` (skipping empty WindowsApps alias stubs under Git Bash), and the Windows `py` launcher where available; a missing interpreter or malformed hook payload fails closed with a host-compatible blocking response.
-
-**Upgrading existing workspaces from v1.1.x:** Legacy in-project `.allow_media` files are now ignored and left intact so untrusted repositories cannot ship pre-unlocked passes. Review each workspace path and use the local controller (`unlock.ps1` / `unlock.sh` / `blindfold-control.cmd`) to reissue any manual timed or permanent grants you want to keep. Default `timed` policy still renews at each eligible session start; set `off` to require manual approval for each new grant. Existing local grants can be revoked individually, and an invalid policy file pauses new automatic issuance rather than falling back to auto-grant. Status output displays the effective settings for the current process along with their sources.
-
----
+- **Stop irreversible privacy leaks**: Hard-locks `Pictures`, `Videos`, `Music`, `AppData`, and personal folders so runaway scans can never upload your private files to cloud models.
+- **Avoid false-positive account bans**: Prevents AI from accidentally opening local anime illustrations, game CGs, or private art that can trigger automated cloud moderation bans.
+- **No disruption to real coding**: Automatically exempts engineering sandboxes, workspace `.svg` icons, and grants timed/permanent passes for active project folders.
 
 ## ⚡ Why `agent-blindfold`? (Privacy & Anti-Ban Shield)
 
@@ -38,52 +35,6 @@ Relying solely on system prompts (`GEMINI.md` / `CLAUDE.md`) is a **gentleman's 
 **`agent-blindfold` (`Heart-Under-Blade / 刃下心`)** enforces **Dual-Layer Zero-Trust Protection** without blinding frontend/UI engineering:
 - **Layer 1 — Soft Prompt Discipline (`rules/AGENTS.md`)**: Instructs the agent upfront to skip personal/external binary media while permitting legitimate UI/frontend verification assets.
 - **Layer 2 — Host Tool-Call Guard (`SessionStart` + `PreToolUse` Hooks)**: Automatically grants **Timed (TTL)** or **Permanent** workspace passes at the start of engineering sessions, exempts UI sandboxes (`scratch`, `brain`, `.playwright-mcp`, `.svg`), and checks protected media paths and attempted policy changes before covered host tool calls.
-
----
-
-## 🛡️ Architecture & Smart 4-Tier Defense
-
-```mermaid
-flowchart TD
-    S["SessionStart Hook<br/>(session_start.ps1 / session_start.sh)"] --> S1{"Engineering Workspace?<br/>(Skips Vaults & Read-Only Chat)"}
-    S1 -- "Yes" --> S2["Issues user-owned workspace grant<br/>(Timed Default 2h OR Permanent)<br/>in private user state"]
-
-    A["Agent invokes Tool<br/>(read_file / Read / Write / MCP / run_command / Bash)"] --> T{"Anti-Tamper Guard:<br/>Touches .allow_media / policy / unlock.*?"}
-    T -- "Yes (Mutation / Exec)" --> DENYT["🚫 HARD DENY<br/>(Blocks Agent Self-Unlock)"]
-    T -- "No" --> C{"Touches Monitored Media?<br/>(.jpg/.png/.webp/.heic/.mp4/.mp3...)"}
-    C -- "No (Code / Web https:// / Workspace .svg)" --> ALLOW["✅ ALLOW / Neutral Pass-Through"]
-    C -- "Yes" --> D{"Tier 1: In Hard Personal Vault?<br/>(Pictures / Videos / Music / AppData<br/>or Root Desktop / Downloads / Documents)"}
-    D -- "Yes" --> DENY1["🚫 HARD DENY<br/>(Permanently Locked)"]
-    D -- "No" --> E0{"Tier 0: Engineering Sandbox?<br/>(scratch/&lt;app&gt; / active brain/&lt;id&gt; / .playwright-mcp)"}
-    E0 -- "Yes (Symlink-Verified)" --> ALLOW
-    E0 -- "No" --> E{"Tier 2: Inside a Dedicated<br/>Active Project Workspace?"}
-    E -- "No (External Path / Sibling Leak)" --> DENY2["🚫 HARD DENY<br/>(External Directory Isolation)"]
-    E -- "Yes" --> F{"Tier 3: Valid local workspace grant?<br/>(Permanent or Unexpired Timed TTL)"}
-    F -- "No / Expired (Auto-Cleaned)" --> DENY3["🔒 DEFAULT DENY<br/>(Blocks Read & Shell Byte-Dump;<br/>Allows Safe Git Ops)"]
-    F -- "Yes" --> ALLOW
-```
-
-### Monitored Media Extensions
-- **Images**: `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.bmp`, `.ico`, `.heic`, `.heif`, `.avif` *(Note: plain-text `.svg` vector icons inside project workspaces and engineering sandboxes are exempted so frontend UI development is never disrupted; `.svg` inside personal vaults remains blocked).*
-- **Video**: `.mp4`, `.mkv`, `.avi`, `.mov`, `.webm`, `.flv`, `.wmv`
-- **Audio**: `.mp3`, `.wav`, `.flac`, `.m4a`, `.ogg`, `.aac`
-
-### Smart Four-Tier Policy
-| Tier | Scope | Policy | Real-World Behavior |
-| :--- | :--- | :--- | :--- |
-| **Tier 1: Hard Personal Vaults** | `Pictures`, `Videos`, `Music`, `AppData`, plus root `Desktop`, `Downloads`, `Documents` | **Unconditional `deny`** | Permanently locked—even if `~/Downloads` itself is opened as a workspace or contains `.allow_media`. Evaluated **after** symlink/junction resolution. |
-| **Tier 0: Engineering Sandboxes** | `~/.gemini/antigravity/scratch/<subproject>`, active `artifactDirectoryPath` (`brain/<current-id>`), `<workspace>/.playwright-mcp/` | **Auto-Exempt (`allow`)** | Keeps frontend/SVG/Playwright UI visual checks working seamlessly even when no Active Workspace is mounted, while blocking cross-session `.user_uploaded/` leaks. |
-| **Tier 2: External Directories** | Any path outside your active dedicated project workspace (`workspacePaths` / `cwd`) | **Unconditional `deny`** | Blocks cross-drive snooping, `../` traversals, symlinks, and sibling files in parent folders. |
-| **Tier 3: Dedicated Project Workspace** | Project assets inside a specific repo (including repos cloned under `~/Downloads/my-app` or `~/Desktop/my-app`) | **`SessionStart` Auto-Pass (`timed` / `permanent`) or Manual Pass** | Automatically receives a timed (`2h` default) or permanent local grant at session start (configurable to `off` for strict manual mode); expired passes auto-clean themselves. |
-
-### Built-In Bypass & Anti-Tamper Hardening
-- **Anti-Tamper Guard (Zero Self-Unlock)**: Intercepts `write_file`, `edit_file`, `Write`, `Edit`, `MultiEdit`, MCP write tools, and terminal commands (`run_command` / `Bash`) so AI Agents can **never** create, edit, forge, or delete local grants (`agent-blindfold-grants/`), legacy `.allow_media` markers, `agent-blindfold.json`, or run `unlock.ps1` / `unlock.sh`.
-- **Shell / Terminal Guard (`run_command` & `Bash`)**: Blocks directory scans on `Pictures`/`Videos`/`Music`, blocks shell commands touching personal/external media, blocks command-chained `git` spoofing (`git status && base64 a.png`), and blocks content-encoding bypasses (`base64`, `certutil`, `xxd`, `PIL`, `cv2`, `ffmpeg`, `magick`, `tesseract`) on locked workspace media—without breaking `git status`, `git add`, or `git commit`.
-- **MCP & URI Normalization**: Inspects nested `call_mcp_tool` arguments (`markitdown`, `filesystem`, `playwright`), decodes percent-encoded `file://` URIs (`%20`), strips NTFS `::$DATA` streams, resolves symlinks, and ignores public `https://` web URLs.
-- **Zero Permission Hijacking on Claude Code**: Exits `0` with **empty `stdout`** when allowing a tool call or `SessionStart` event on Claude Code, deferring cleanly to Claude Code's native permission prompts.
-- **Windows `cmd /c` Clean Stream**: Writes raw UTF-8 (no BOM) bytes directly to `stdout` and uses quote-free invocation so Windows `CreateProcess` never corrupts `protojson` with `\"` escaping.
-
----
 
 ## 🚀 Quick Start & One-Click Install
 
@@ -129,6 +80,61 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
 
 ### 4. Live Toggle in Google Antigravity (Zero Restart)
 Because `agent-blindfold` ships as a native Antigravity plugin bundle, you can temporarily pause or resume all hooks & rules live—without uninstalling or restarting the app—via **Customizations → Plugins → Agent Blindfold** (or via chat link `customization://agent-blindfold`) whenever debugging or updating the firewall itself.
+
+> 💡 **Reading Tip**: Everything above the divider explains in plain English what this protects you from and how to install it. Below the divider are OS-level isolation details, architecture notes, and version changes. If any permission or OS term feels unfamiliar, just ask your AI assistant to explain it in plain English; AI coding agents and security reviewers can jump straight to the technical sections below.
+
+---
+
+## ✨ What's New in v1.2.0 (User-Scoped Grants & Fail-Closed Hardening)
+Workspace grants now live in the current user's private store (`~/.gemini/config/agent-blindfold-grants/`) and use the canonical workspace path as identity. Issuing, renewing, or revoking a grant never modifies project files or Git metadata—cleanly supporting regular repositories, linked worktrees, and submodules without dirtying `git status`.
+
+The Unix/Bash hooks require Python 3.9 or newer. They probe the active virtual environment, working executables on `PATH` (skipping empty WindowsApps alias stubs under Git Bash), and the Windows `py` launcher where available; a missing interpreter or malformed hook payload fails closed with a host-compatible blocking response.
+
+**Upgrading existing workspaces from v1.1.x:** Legacy in-project `.allow_media` files are now ignored and left intact so untrusted repositories cannot ship pre-unlocked passes. Review each workspace path and use the local controller (`unlock.ps1` / `unlock.sh` / `blindfold-control.cmd`) to reissue any manual timed or permanent grants you want to keep. Default `timed` policy still renews at each eligible session start; set `off` to require manual approval for each new grant. Existing local grants can be revoked individually, and an invalid policy file pauses new automatic issuance rather than falling back to auto-grant. Status output displays the effective settings for the current process along with their sources.
+
+---
+
+## 🛡️ Architecture & Smart 4-Tier Defense
+
+```mermaid
+flowchart TD
+    S["SessionStart Hook<br/>(session_start.ps1 / session_start.sh)"] --> S1{"Engineering Workspace?<br/>(Skips Vaults & Read-Only Chat)"}
+    S1 -- "Yes" --> S2["Issues user-owned workspace grant<br/>(Timed Default 2h OR Permanent)<br/>in private user state"]
+
+    A["Agent invokes Tool<br/>(read_file / Read / Write / MCP / run_command / Bash)"] --> T{"Anti-Tamper Guard:<br/>Touches .allow_media / policy / unlock.*?"}
+    T -- "Yes (Mutation / Exec)" --> DENYT["🚫 HARD DENY<br/>(Blocks Agent Self-Unlock)"]
+    T -- "No" --> C{"Touches Monitored Media?<br/>(.jpg/.png/.webp/.heic/.mp4/.mp3...)"}
+    C -- "No (Code / Web https:// / Workspace .svg)" --> ALLOW["✅ ALLOW / Neutral Pass-Through"]
+    C -- "Yes" --> D{"Tier 1: In Hard Personal Vault?<br/>(Pictures / Videos / Music / AppData<br/>or Root Desktop / Downloads / Documents)"}
+    D -- "Yes" --> DENY1["🚫 HARD DENY<br/>(Permanently Locked)"]
+    D -- "No" --> E0{"Tier 0: Engineering Sandbox?<br/>(scratch/&lt;app&gt; / active brain/&lt;id&gt; / .playwright-mcp)"}
+    E0 -- "Yes (Symlink-Verified)" --> ALLOW
+    E0 -- "No" --> E{"Tier 2: Inside a Dedicated<br/>Active Project Workspace?"}
+    E -- "No (External Path / Sibling Leak)" --> DENY2["🚫 HARD DENY<br/>(External Directory Isolation)"]
+    E -- "Yes" --> F{"Tier 3: Valid local workspace grant?<br/>(Permanent or Unexpired Timed TTL)"}
+    F -- "No / Expired (Auto-Cleaned)" --> DENY3["🔒 DEFAULT DENY<br/>(Blocks Read & Shell Byte-Dump;<br/>Allows Safe Git Ops)"]
+    F -- "Yes" --> ALLOW
+```
+
+### Monitored Media Extensions
+- **Images**: `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.bmp`, `.ico`, `.heic`, `.heif`, `.avif` *(Note: plain-text `.svg` vector icons inside project workspaces and engineering sandboxes are exempted so frontend UI development is never disrupted; `.svg` inside personal vaults remains blocked).*
+- **Video**: `.mp4`, `.mkv`, `.avi`, `.mov`, `.webm`, `.flv`, `.wmv`
+- **Audio**: `.mp3`, `.wav`, `.flac`, `.m4a`, `.ogg`, `.aac`
+
+### Smart Four-Tier Policy
+| Tier | Scope | Policy | Real-World Behavior |
+| :--- | :--- | :--- | :--- |
+| **Tier 1: Hard Personal Vaults** | `Pictures`, `Videos`, `Music`, `AppData`, plus root `Desktop`, `Downloads`, `Documents` | **Unconditional `deny`** | Permanently locked—even if `~/Downloads` itself is opened as a workspace or contains `.allow_media`. Evaluated **after** symlink/junction resolution. |
+| **Tier 0: Engineering Sandboxes** | `~/.gemini/antigravity/scratch/<subproject>`, active `artifactDirectoryPath` (`brain/<current-id>`), `<workspace>/.playwright-mcp/` | **Auto-Exempt (`allow`)** | Keeps frontend/SVG/Playwright UI visual checks working seamlessly even when no Active Workspace is mounted, while blocking cross-session `.user_uploaded/` leaks. |
+| **Tier 2: External Directories** | Any path outside your active dedicated project workspace (`workspacePaths` / `cwd`) | **Unconditional `deny`** | Blocks cross-drive snooping, `../` traversals, symlinks, and sibling files in parent folders. |
+| **Tier 3: Dedicated Project Workspace** | Project assets inside a specific repo (including repos cloned under `~/Downloads/my-app` or `~/Desktop/my-app`) | **`SessionStart` Auto-Pass (`timed` / `permanent`) or Manual Pass** | Automatically receives a timed (`2h` default) or permanent local grant at session start (configurable to `off` for strict manual mode); expired passes auto-clean themselves. |
+
+### Built-In Bypass & Anti-Tamper Hardening
+- **Anti-Tamper Guard (Zero Self-Unlock)**: Intercepts `write_file`, `edit_file`, `Write`, `Edit`, `MultiEdit`, MCP write tools, and terminal commands (`run_command` / `Bash`) so AI Agents can **never** create, edit, forge, or delete local grants (`agent-blindfold-grants/`), legacy `.allow_media` markers, `agent-blindfold.json`, or run `unlock.ps1` / `unlock.sh`.
+- **Shell / Terminal Guard (`run_command` & `Bash`)**: Blocks directory scans on `Pictures`/`Videos`/`Music`, blocks shell commands touching personal/external media, blocks command-chained `git` spoofing (`git status && base64 a.png`), and blocks content-encoding bypasses (`base64`, `certutil`, `xxd`, `PIL`, `cv2`, `ffmpeg`, `magick`, `tesseract`) on locked workspace media—without breaking `git status`, `git add`, or `git commit`.
+- **MCP & URI Normalization**: Inspects nested `call_mcp_tool` arguments (`markitdown`, `filesystem`, `playwright`), decodes percent-encoded `file://` URIs (`%20`), strips NTFS `::$DATA` streams, resolves symlinks, and ignores public `https://` web URLs.
+- **Zero Permission Hijacking on Claude Code**: Exits `0` with **empty `stdout`** when allowing a tool call or `SessionStart` event on Claude Code, deferring cleanly to Claude Code's native permission prompts.
+- **Windows `cmd /c` Clean Stream**: Writes raw UTF-8 (no BOM) bytes directly to `stdout` and uses quote-free invocation so Windows `CreateProcess` never corrupts `protojson` with `\"` escaping.
 
 ---
 

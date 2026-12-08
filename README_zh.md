@@ -18,14 +18,11 @@
 
 </div>
 
-### ✨ v1.2.0 架构升级（本机用户级许可库与故障关闭加固）
-工程豁免许可现独立存放在当前用户的私有目录（`~/.gemini/config/agent-blindfold-grants/`），以工程规范真实路径作为身份标识。新建、续期或撤销许可均不触碰项目文件与 Git 元数据，天然保持普通仓库、链接工作树（worktree）与子模块（submodule）工作区纯净。
+**用大白话来说**：`agent-blindfold` 是一道装在本机的**防隐私泄露 & 防误封物理护盾**（支持 **Google Antigravity**、**Claude Code** 等）——从工具调用层拦住 AI 误读你电脑里的私人照片、视频、音频或二次元插画，同时不耽误正常的前端与 UI 开发。
 
-Bash 入口需要 Python 3.9 或更新版本，会自动按顺序探测已激活的虚拟环境、PATH 上实际可用的解释器（在 Windows Git Bash 下自动跳过无解释器的 WindowsApps 空别名）及 Windows Python 启动器；若缺失解释器或宿主消息异常，守卫会按故障关闭（Fail-Closed）原则返回宿主可识别的拒绝决策。
-
-**从 v1.1.x 升级已有工程：** 项目目录内遗留的 `.allow_media` 文件将被忽略并保留原样，防止第三方仓库随包夹带“自解锁标记”。需要保留手工授权的工程请核对路径，通过本机控制器（`unlock.ps1` / `unlock.sh` / `blindfold-control.cmd`）重新签发限时或永久许可。默认 `timed` 策略仍会在每次合格工程会话开始时按全局配置自动续签；若希望每个工程都经人工确认，请设为 `off`（已签发的本机许可可单独撤销）。损坏的全局策略文件会自动暂停新签发而非回退为自动放行；状态页统一展示当前进程实际生效的策略、TTL 与环境变量覆盖来源。
-
----
+- **防私人隐私误传上云**：永久焊死 `Pictures`、`Videos`、`Music`、`AppData` 等私人目录，再狂野的扫盘也读不到你的私人文件。
+- **防云端审核误判封号**：挡住 AI 误读本地动漫插画、游戏 CG 或私人图库，避免触发海外大模型审核导致账号被无预警封禁。
+- **正常写代码零打扰**：自动放行工程沙盒、项目内 `.svg` 图标，并在进入独立工程时自动签发限时/永久工作区通行证。
 
 ## ⚡ 为什么需要 `agent-blindfold`？（隐私保护与防误封护盾）
 
@@ -38,52 +35,6 @@ Bash 入口需要 Python 3.9 或更新版本，会自动按顺序探测已激活
 **`agent-blindfold`（代号：`Heart-Under-Blade / 刃下心`）v1.2** 提供**“软硬双层零信任防护 + 前端工程无感自动豁免”**：
 - **第一层：软约束提示词纪律（`rules/AGENTS.md`）**：随插件自动注入，明确划清私人禁区与前端工程沙盒边界，避免无谓消耗 Token。
 - **第二层：宿主工具调用守卫（`SessionStart` + `PreToolUse` 双钩子）**：在工程会话启动时自动按策略下发**限时（TTL，默认 `2h`）**或**永久（`permanent`）**媒体豁免通行证，原生自动豁免 `scratch` 工程沙盒、当前会话 `brain` 产物目录、`.playwright-mcp` 网页截图与 `.svg` 矢量代码，并在底层一票否决私人目录访问与 Agent 自解锁篡改行为。
-
----
-
-## 🛡️ 智能四级防御与自动豁免架构
-
-```mermaid
-flowchart TD
-    S["SessionStart 会话启动钩子<br/>(session_start.ps1 / session_start.sh)"] --> S1{"是否为独立工程工作区?<br/>(自动跳过私人目录与纯聊天只读目录)"}
-    S1 -- "是" --> S2["在用户目录签发工程许可<br/>(可选限时 TTL 默认 2h / 永久放行)<br/>工程与 Git 元数据不变"]
-
-    A["Agent 发起工具调用<br/>(read_file / Read / Write / MCP / run_command / Bash)"] --> T{"防自解锁护盾 (Anti-Tamper):<br/>是否试图伪造/修改 .allow_media 或策略文件?"}
-    T -- "是 (写入/篡改/调用 unlock)" --> DENYT["🚫 HARD DENY 无条件拦截<br/>(严防 Agent 越权自解锁)"]
-    T -- "否" --> C{"是否触碰受控二进制媒体?<br/>(.jpg/.png/.webp/.heic/.mp4/.mp3...)"}
-    C -- "否 (纯代码 / 公网 https:// / 工作区与沙盒内 .svg)" --> ALLOW["✅ ALLOW 放行 / 无感透传"]
-    C -- "是" --> D{"第一级：是否命中核心私人禁区?<br/>(Pictures / Videos / Music / AppData<br/>或直接将 Desktop / Downloads / Documents 作为根目录)"}
-    D -- "是" --> DENY1["🚫 HARD DENY 永久焊死<br/>(任何标记均不可解锁)"]
-    D -- "否" --> E0{"第零级：是否命中前端/工程沙盒?<br/>(scratch/&lt;子工程&gt; / 当前会话 brain/&lt;id&gt; / .playwright-mcp)"}
-    E0 -- "是 (已通过真实符号链接校验)" --> ALLOW
-    E0 -- "否" --> E{"第二级：是否位于独立的<br/>当前活跃项目工作区内?"}
-    E -- "否 (跨盘符外部路径 / 父目录旁路文件)" --> DENY2["🚫 HARD DENY 无条件拦截<br/>(外部目录物理隔离)"]
-    E -- "是" --> F{"第三级：是否存在有效的本机工程许可?<br/>(永久通行证 或 未过期的限时 TTL 通行证)"}
-    F -- "无 / 已过期 (自动清理回收)" --> DENY3["🔒 DEFAULT DENY 默认拦截<br/>(阻断读取与命令行转码偷看;<br/>放行安全 Git 操作)"]
-    F -- "有效" --> ALLOW
-```
-
-### 监控文件后缀范围
-- **图片格式**：`.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.bmp`, `.ico`, `.heic`, `.heif`, `.avif` *（注：位于独立工程工作区及工程沙盒内部的 `.svg` 纯文本矢量代码自动豁免，确保前端 SVG 编程与图标开发零干扰；个人敏感目录内的 `.svg` 依然严格拦截）。*
-- **视频格式**：`.mp4`, `.mkv`, `.avi`, `.mov`, `.webm`, `.flv`, `.wmv`
-- **音频格式**：`.mp3`, `.wav`, `.flac`, `.m4a`, `.ogg`, `.aac`
-
-### 智能四级管控策略
-| 防御级别 | 命中范围 | 执行动作 | 实战行为说明 |
-| :--- | :--- | :--- | :--- |
-| **第一级：核心私人禁区** | `Pictures`, `Videos`, `Music`, `AppData`，以及直接访问或直接设为工作区的 `Desktop`, `Downloads`, `Documents` | **无条件 `deny`** | 物理焊死——哪怕误把整个 `Downloads` 设为工作区并放入 `.allow_media`、或在沙盒内建符号链接指向 `Pictures`，也绝不放行。 |
-| **第零级：工程与前端沙盒** | `~/.gemini/antigravity/scratch/<子项目>`、当前对话专属 `brain/<当前会话ID>`、工作区内 `.playwright-mcp/` 截图 | **原生自动豁免 (`allow`)** | 即使未挂载 Active Workspace，在 `scratch` 新建前端项目、生成产物或用 Playwright 截图自检 UI 均自动畅行；同时严密阻断跨会话读取其他窗口的 `.user_uploaded/` 附件。 |
-| **第二级：外部目录隔离** | 不在当前独立项目工作区（`workspacePaths` / `cwd`）内的任何本地路径 | **无条件 `deny`** | 严防跨盘符越界读取、`../` 目录穿越、符号链接逃逸及同级私人文件泄露。 |
-| **第三级：独立工程工作区** | 具体工程目录内的项目素材（智能兼容 `~/Downloads/my-app` 或 `~/Desktop/my-app` 子工程，自动跳过 `chat` 纯聊天目录） | **`SessionStart` 自动下发（限时/永久可选）** | 工作开始时自动按全局配置下发限时（默认 `2h`）或永久本机工程许可；限时到期后自动失效清理，也可设为 `off` 纯手动授权模式。 |
-
-### 内置防绕过与防越权加固
-- **防 Agent 自解锁护盾（Anti-Tamper Guard）**：全面拦截 `write_file`、`edit_file`、`Write`、`Edit`、`MultiEdit`、MCP 写文件工具以及终端命令，严禁 AI Agent 自行创建、篡改、伪造本机许可库（`agent-blindfold-grants/`）、旧式 `.allow_media`、`agent-blindfold.json` 或私自调用 `unlock.ps1` / `unlock.sh`。
-- **终端命令防绕过（`run_command` & `Bash`）**：自动拦截针对 `Pictures`/`Videos`/`Music` 的目录枚举，拦截触碰外部/私人媒体的命令，阻断 `git status && base64 a.png` 链式命令伪装，并拦截未授权时使用 `base64`、`certutil`、`xxd`、`PIL`、`cv2`、`ffmpeg`、`magick`、`tesseract` 转码偷看图片，同时确保纯粹的 `git status`、`git add`、`git commit` 畅通无阻。
-- **MCP 深度解析与 URI 归一化**：穿透检查 `call_mcp_tool` 嵌套参数（`markitdown`、`filesystem`、`playwright`），自动解码 `file://` URL 编码（`%20`）、剥离 NTFS `::$DATA` 备用数据流、解析真实符号链接目标，并精准放行公网 `https://` 链接。
-- **Claude Code 零权限劫持**：在 Claude Code 下放行工具与 `SessionStart` 事件时采用“退出码 `0` + 空 `stdout`”官方中立透传规范，绝不覆盖用户原有的 `Bash` 权限确认弹窗。
-- **Windows 纯净无转义字节流**：底层直写无 BOM 的 UTF-8 字节流，彻底根除 Windows `cmd /c` 进程调用链多出 `\"` 导致 `protojson` 解析崩溃的顽疾。
-
----
 
 ## 🚀 快速开始与一键安装
 
@@ -129,6 +80,61 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
 
 ### 4. 在 Google Antigravity 内一键热开关（免重启更新与调试）
 由于 `agent-blindfold` 采用标准原生插件架构封装，当你需要更新或调试防火墙自身时，无需执行卸载或重启客户端——直接在 **Customizations → Plugins → Agent Blindfold**（或在对话中点击 `customization://agent-blindfold` 深链）拨动启用/禁用开关，即可秒级热挂起或恢复整套钩子与规则。
+
+> 💡 **阅读提示**：分割线以上先用大白话讲清它帮你防什么、怎么装；分割线以下是系统级隔离机制、平台原理与升级细节。如果看到没看懂的系统权限或拦截术语，直接把本页丢给你的 AI 助手让它用白话解释即可；需要深入审计底层实现或安全边界的 AI 助手与开发者，请直接看分割线以下的技术与安全章节。
+
+---
+
+## ✨ v1.2.0 架构升级（本机用户级许可库与故障关闭加固）
+工程豁免许可现独立存放在当前用户的私有目录（`~/.gemini/config/agent-blindfold-grants/`），以工程规范真实路径作为身份标识。新建、续期或撤销许可均不触碰项目文件与 Git 元数据，天然保持普通仓库、链接工作树（worktree）与子模块（submodule）工作区纯净。
+
+Bash 入口需要 Python 3.9 或更新版本，会自动按顺序探测已激活的虚拟环境、PATH 上实际可用的解释器（在 Windows Git Bash 下自动跳过无解释器的 WindowsApps 空别名）及 Windows Python 启动器；若缺失解释器或宿主消息异常，守卫会按故障关闭（Fail-Closed）原则返回宿主可识别的拒绝决策。
+
+**从 v1.1.x 升级已有工程：** 项目目录内遗留的 `.allow_media` 文件将被忽略并保留原样，防止第三方仓库随包夹带“自解锁标记”。需要保留手工授权的工程请核对路径，通过本机控制器（`unlock.ps1` / `unlock.sh` / `blindfold-control.cmd`）重新签发限时或永久许可。默认 `timed` 策略仍会在每次合格工程会话开始时按全局配置自动续签；若希望每个工程都经人工确认，请设为 `off`（已签发的本机许可可单独撤销）。损坏的全局策略文件会自动暂停新签发而非回退为自动放行；状态页统一展示当前进程实际生效的策略、TTL 与环境变量覆盖来源。
+
+---
+
+## 🛡️ 智能四级防御与自动豁免架构
+
+```mermaid
+flowchart TD
+    S["SessionStart 会话启动钩子<br/>(session_start.ps1 / session_start.sh)"] --> S1{"是否为独立工程工作区?<br/>(自动跳过私人目录与纯聊天只读目录)"}
+    S1 -- "是" --> S2["在用户目录签发工程许可<br/>(可选限时 TTL 默认 2h / 永久放行)<br/>工程与 Git 元数据不变"]
+
+    A["Agent 发起工具调用<br/>(read_file / Read / Write / MCP / run_command / Bash)"] --> T{"防自解锁护盾 (Anti-Tamper):<br/>是否试图伪造/修改 .allow_media 或策略文件?"}
+    T -- "是 (写入/篡改/调用 unlock)" --> DENYT["🚫 HARD DENY 无条件拦截<br/>(严防 Agent 越权自解锁)"]
+    T -- "否" --> C{"是否触碰受控二进制媒体?<br/>(.jpg/.png/.webp/.heic/.mp4/.mp3...)"}
+    C -- "否 (纯代码 / 公网 https:// / 工作区与沙盒内 .svg)" --> ALLOW["✅ ALLOW 放行 / 无感透传"]
+    C -- "是" --> D{"第一级：是否命中核心私人禁区?<br/>(Pictures / Videos / Music / AppData<br/>或直接将 Desktop / Downloads / Documents 作为根目录)"}
+    D -- "是" --> DENY1["🚫 HARD DENY 永久焊死<br/>(任何标记均不可解锁)"]
+    D -- "否" --> E0{"第零级：是否命中前端/工程沙盒?<br/>(scratch/&lt;子工程&gt; / 当前会话 brain/&lt;id&gt; / .playwright-mcp)"}
+    E0 -- "是 (已通过真实符号链接校验)" --> ALLOW
+    E0 -- "否" --> E{"第二级：是否位于独立的<br/>当前活跃项目工作区内?"}
+    E -- "否 (跨盘符外部路径 / 父目录旁路文件)" --> DENY2["🚫 HARD DENY 无条件拦截<br/>(外部目录物理隔离)"]
+    E -- "是" --> F{"第三级：是否存在有效的本机工程许可?<br/>(永久通行证 或 未过期的限时 TTL 通行证)"}
+    F -- "无 / 已过期 (自动清理回收)" --> DENY3["🔒 DEFAULT DENY 默认拦截<br/>(阻断读取与命令行转码偷看;<br/>放行安全 Git 操作)"]
+    F -- "有效" --> ALLOW
+```
+
+### 监控文件后缀范围
+- **图片格式**：`.jpg`, `.jpeg`, `.png`, `.gif`, `.webp`, `.bmp`, `.ico`, `.heic`, `.heif`, `.avif` *（注：位于独立工程工作区及工程沙盒内部的 `.svg` 纯文本矢量代码自动豁免，确保前端 SVG 编程与图标开发零干扰；个人敏感目录内的 `.svg` 依然严格拦截）。*
+- **视频格式**：`.mp4`, `.mkv`, `.avi`, `.mov`, `.webm`, `.flv`, `.wmv`
+- **音频格式**：`.mp3`, `.wav`, `.flac`, `.m4a`, `.ogg`, `.aac`
+
+### 智能四级管控策略
+| 防御级别 | 命中范围 | 执行动作 | 实战行为说明 |
+| :--- | :--- | :--- | :--- |
+| **第一级：核心私人禁区** | `Pictures`, `Videos`, `Music`, `AppData`，以及直接访问或直接设为工作区的 `Desktop`, `Downloads`, `Documents` | **无条件 `deny`** | 物理焊死——哪怕误把整个 `Downloads` 设为工作区并放入 `.allow_media`、或在沙盒内建符号链接指向 `Pictures`，也绝不放行。 |
+| **第零级：工程与前端沙盒** | `~/.gemini/antigravity/scratch/<子项目>`、当前对话专属 `brain/<当前会话ID>`、工作区内 `.playwright-mcp/` 截图 | **原生自动豁免 (`allow`)** | 即使未挂载 Active Workspace，在 `scratch` 新建前端项目、生成产物或用 Playwright 截图自检 UI 均自动畅行；同时严密阻断跨会话读取其他窗口的 `.user_uploaded/` 附件。 |
+| **第二级：外部目录隔离** | 不在当前独立项目工作区（`workspacePaths` / `cwd`）内的任何本地路径 | **无条件 `deny`** | 严防跨盘符越界读取、`../` 目录穿越、符号链接逃逸及同级私人文件泄露。 |
+| **第三级：独立工程工作区** | 具体工程目录内的项目素材（智能兼容 `~/Downloads/my-app` 或 `~/Desktop/my-app` 子工程，自动跳过 `chat` 纯聊天目录） | **`SessionStart` 自动下发（限时/永久可选）** | 工作开始时自动按全局配置下发限时（默认 `2h`）或永久本机工程许可；限时到期后自动失效清理，也可设为 `off` 纯手动授权模式。 |
+
+### 内置防绕过与防越权加固
+- **防 Agent 自解锁护盾（Anti-Tamper Guard）**：全面拦截 `write_file`、`edit_file`、`Write`、`Edit`、`MultiEdit`、MCP 写文件工具以及终端命令，严禁 AI Agent 自行创建、篡改、伪造本机许可库（`agent-blindfold-grants/`）、旧式 `.allow_media`、`agent-blindfold.json` 或私自调用 `unlock.ps1` / `unlock.sh`。
+- **终端命令防绕过（`run_command` & `Bash`）**：自动拦截针对 `Pictures`/`Videos`/`Music` 的目录枚举，拦截触碰外部/私人媒体的命令，阻断 `git status && base64 a.png` 链式命令伪装，并拦截未授权时使用 `base64`、`certutil`、`xxd`、`PIL`、`cv2`、`ffmpeg`、`magick`、`tesseract` 转码偷看图片，同时确保纯粹的 `git status`、`git add`、`git commit` 畅通无阻。
+- **MCP 深度解析与 URI 归一化**：穿透检查 `call_mcp_tool` 嵌套参数（`markitdown`、`filesystem`、`playwright`），自动解码 `file://` URL 编码（`%20`）、剥离 NTFS `::$DATA` 备用数据流、解析真实符号链接目标，并精准放行公网 `https://` 链接。
+- **Claude Code 零权限劫持**：在 Claude Code 下放行工具与 `SessionStart` 事件时采用“退出码 `0` + 空 `stdout`”官方中立透传规范，绝不覆盖用户原有的 `Bash` 权限确认弹窗。
+- **Windows 纯净无转义字节流**：底层直写无 BOM 的 UTF-8 字节流，彻底根除 Windows `cmd /c` 进程调用链多出 `\"` 导致 `protojson` 解析崩溃的顽疾。
 
 ---
 
