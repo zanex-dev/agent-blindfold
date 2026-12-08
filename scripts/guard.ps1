@@ -1,13 +1,13 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    agent-blindfold (Codename: Heart-Under-Blade) v1.1
+    agent-blindfold (Codename: Heart-Under-Blade) v1.2.0
     Zero-trust local media privacy & anti-ban PreToolUse Hook for Google Antigravity & Claude Code.
     Includes Tier 0 Engineering Sandbox Auto-Exemption, Timed/Permanent .allow_media v2 Passes, and Anti-Tamper Guard.
 .AUTHOR
     zanex-dev - https://github.com/zanex-dev
 .LICENSE
-    PolyForm Noncommercial License 1.0.0 - Copyright (c) 2026 zanex
+    PolyForm Noncommercial License 1.0.0 - Copyright (c) 2026 zanex-dev
 #>
 
 param([ValidateSet('auto','claude','antigravity')][string]$HookHost = 'auto')

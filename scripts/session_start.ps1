@@ -1,14 +1,14 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    agent-blindfold (Codename: Heart-Under-Blade) v1.1 -- SessionStart Auto-Exemption Hook
+    agent-blindfold (Codename: Heart-Under-Blade) v1.2.0 -- SessionStart Auto-Exemption Hook
     Automatically issues a timed (TTL) or permanent '.allow_media' pass at session startup
     according to ~/.gemini/config/agent-blindfold.json (or environment overrides),
     while strictly skipping personal vaults and chat-only read-only workspaces.
 .AUTHOR
     zanex-dev - https://github.com/zanex-dev
 .LICENSE
-    PolyForm Noncommercial License 1.0.0 - Copyright (c) 2026 zanex
+    PolyForm Noncommercial License 1.0.0 - Copyright (c) 2026 zanex-dev
 #>
 
 $ErrorActionPreference = 'Stop'
