@@ -8,6 +8,19 @@
 
 ---
 
+## [Unreleased]
+
+### 变更
+- **许可证与署名规范（`LICENSE`）**：仓库许可证切换为 [PolyForm Noncommercial License 1.0.0](./LICENSE)，并统一 `zanex-dev` 规范署名与非商用边界说明。
+
+### 修复
+- **跨平台 CI 加固**：修复 macOS 下 `FileStream.Lock` 回退兼容问题，并在 Windows CI 环境下统一 UTF-8 控制台输出。
+
+### 文档
+- 重构中英双语 `README.md` / `README_zh.md`，补充白话导读与分层阅读提示。
+
+---
+
 ## [1.2.0] - 2026-11-21 — 本机用户级许可库、故障关闭加固与模块化 Python 引擎
 
 ### ✨ 新增与架构升级

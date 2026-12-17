@@ -6,6 +6,17 @@ All notable changes to **`agent-blindfold`** will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- **License & Attribution (`LICENSE`)**: Switched the repository license to [PolyForm Noncommercial License 1.0.0](./LICENSE) and standardized canonical `zanex-dev` attribution and noncommercial boundary notices.
+
+### Fixed
+- **Cross-Platform CI Hardening**: Handled macOS `FileStream.Lock` fallback cleanly and enforced UTF-8 console output on Windows CI runners.
+
+### Documentation
+- Restructured bilingual `README.md` / `README_zh.md` with a plain-language intro and layered reading tip.
+
 ## [1.2.0] - 2026-11-21 — User-Scoped Private Grant Store, Fail-Closed Hardening & Modular Python Runtime
 
 ### Added & Changed
